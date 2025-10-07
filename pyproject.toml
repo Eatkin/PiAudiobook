@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "piaudiobook"
+version = "0.1.0"
+description = "Raspberry Pi audiobook player with search and TTS"
+authors = [{name="Ed"}]
+readme = "README.md"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project.scripts]
+piaudiobook = "piaudiobook.main:main"
+build_library = "piaudiobook.library_builder:main"
+validate_library = "piaudiobook.library_builder:validate_library"

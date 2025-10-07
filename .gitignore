@@ -1,0 +1,5 @@
+venv/*
+.python-version
+models/*
+*.egg-info*
+*__pycache__*

@@ -1,0 +1,7 @@
+mutagen
+RapidFuzz
+python-mpv
+vosk
+sounddevice
+openwakeword==0.4.0
+pyttsx3
