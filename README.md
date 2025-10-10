@@ -1,6 +1,6 @@
 # Pi Audiobook
 
-Offline voice-controlled audiobook player intended for use with Raspberry Pi, but works with any Linux system. Intended to immitate the experience of an audiobook service provided by a personal assistant like Alexa or Google Assistant, but running entirely locally without internet access.
+Offline voice-controlled audiobook player intended for use with Raspberry Pi, but works with any Linux system. Intended to imitate the experience of an audiobook service provided by a personal assistant like Alexa or Google Assistant, but running entirely locally without internet access.
 
 ## Overview
 

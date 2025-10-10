@@ -47,6 +47,19 @@ def parse_command(command: str) -> dict[str, str]:
 
     for n in range(min(MAX_COMPOUND_ACTION_LENGTH, len(parts)), 0, -1):
         candidate = normalise_string(" ".join(parts[:n]))
+        resolved = resolve_action(candidate, fuzzy=False)
+        if resolved:
+            action = resolved
+            params = " ".join(parts[n:])
+            break
+
+    if action:
+        logging.debug(f"Parsed command: action={action}, params={params}")
+        return {"action": action, "params": params}
+
+    # If nothing matched repeat with fuzzy matching
+    for n in range(min(MAX_COMPOUND_ACTION_LENGTH, len(parts)), 0, -1):
+        candidate = normalise_string(" ".join(parts[:n]))
         resolved = resolve_action(candidate)
         if resolved:
             action = resolved
@@ -57,10 +70,11 @@ def parse_command(command: str) -> dict[str, str]:
     return {"action": action, "params": params}
 
 
-def resolve_action(action: str, threshold: int=95) -> str:
+def resolve_action(action: str, fuzzy: bool=True, threshold: int=95) -> str:
     """Resolve the action to a valid command.
     Args:
         action: The action string to resolve.
+        fuzzy: Whether to use fuzzy matching if exact match fails.
         threshold: The minimum score for a valid match.
     Returns:
         A valid command string or empty if not recognised.
@@ -71,16 +85,17 @@ def resolve_action(action: str, threshold: int=95) -> str:
         logging.debug(f"Resolved to command: {command}")
         return command
 
-    # If exact match fails use fuzzy matching with extremely high threshold
-    matches = fuzzy_search(action, all_actions, limit=1)
-    # If there's any ties prioritise longest match (e.g. restart > start)
-    if len(matches) > 1 and matches[0][1] == matches[1][1]:
-        matches.sort(key=lambda x: len(x[0]), reverse=True)
+    if fuzzy:
+        # If exact match fails use fuzzy matching with extremely high threshold
+        matches = fuzzy_search(action, all_actions, limit=1)
+        # If there's any ties prioritise longest match (e.g. restart > start)
+        if len(matches) > 1 and matches[0][1] == matches[1][1]:
+            matches.sort(key=lambda x: len(x[0]), reverse=True)
 
-    if matches and matches[0][1] >= threshold:
-        command = VALID_COMMANDS[matches[0][0]]
-        logging.debug(f"Fuzzy resolved to command: {command} (score {matches[0][1]})")
-        return command
+        if matches and matches[0][1] >= threshold:
+            command = VALID_COMMANDS[matches[0][0]]
+            logging.debug(f"Fuzzy resolved to command: {command} (score {matches[0][1]})")
+            return command
 
     logging.debug(f"Unrecognised action: {action}")
     return ""

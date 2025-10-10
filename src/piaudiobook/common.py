@@ -19,7 +19,7 @@ _command_resolver = {
     "stop": ["stop"],
     "quit": ["quit", "exit", "close"],
     "cancel": ["cancel", "never mind", "forget it", "no"],
-    "restart": ["restart", "restart book"],
+    "restart": ["restart"],
     "forward": ["forward", "go forward"],
     "backward": ["backward", "go back", "back"],
 }

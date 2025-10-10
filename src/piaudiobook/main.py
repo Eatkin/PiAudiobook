@@ -77,19 +77,7 @@ class AudiobookApp:
             if not res:
                 self.player.resume()
         elif command['action'] in ["forward", "backward"]:
-            params = command.get('params', '')
-            if params:
-                self.player.pause()
-                seconds = parse_time(params)
-                if seconds is not None:
-                    if command['action'] == "backward":
-                        seconds = -seconds
-                    self.player.seek(seconds)
-                    speak(f"Seeking {'forward' if seconds > 0 else 'backward'} {abs(seconds)} seconds.")
-                else:
-                    logging.debug(f"Could not parse time from params: {params}")
-                    speak("Could not understand the seek duration.")
-                    self.player.resume()
+            self.seek(command)
         else:
             logging.debug(f"Unknown action: {command['action']}")
             speak("Unknown command.")
@@ -158,14 +146,29 @@ class AudiobookApp:
         if book:
             logging.info(f"Restarting {book.title} by {book.author}")
             speak(f"Restarting {book.title} by {book.author}")
-            # Start playback from beginning
-            self.player.play(WORKDIR / Path(book.filepath))
+            self.player.resume()
             self.player.player.wait_until_playing()
             self.player.set_position(0)
             self.update_book_metadata()
 
             return True
         return False
+
+    def seek(self, command: dict[str, str]) -> None:
+        params = command.get('params', '')
+        if params:
+            seconds = parse_time(params)
+            if seconds is not None:
+                if command['action'] == "backward":
+                    seconds = -seconds
+                speak(f"Seeking {'forward' if seconds > 0 else 'backward'} {abs(seconds)} seconds.")
+                self.player.resume()
+                self.player.player.wait_until_playing()
+                self.player.seek(seconds)
+            else:
+                logging.debug(f"Could not parse time from params: {params}")
+                speak("Could not understand the seek duration.")
+                self.player.resume()
 
     def run(self) -> None:
         """Main application loop."""
