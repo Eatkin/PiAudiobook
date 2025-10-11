@@ -12,6 +12,8 @@ DEFAULT_MODEL = MODEL_DIR / "vosk-model-small-en-us-0.15"
 
 JARVIS_MODEL = PROJECT_ROOT / "models" / "hey_jarvis_v0.1.onnx"
 
+COMMAND_MAX_WAIT = 10  # seconds to wait for a command after wake word before timing out
+
 _command_resolver = {
     "play": ["play", "start", "read"],
     "pause": ["pause"],
@@ -22,6 +24,8 @@ _command_resolver = {
     "restart": ["restart"],
     "forward": ["forward", "go forward"],
     "backward": ["backward", "go back", "back"],
+    # NOTE: Many variations allowing examples such as "set a 15 minute sleep timer", "set timer for 10 minutes"
+    "set sleep timer": ["set sleep timer", "set a sleep timer", "set timer", "set a timer", "set", "set a"]
 }
 
 # Valid commands links actions to possible voice commands

@@ -3,6 +3,7 @@
 import json
 import logging
 import threading
+from datetime import datetime
 
 import sounddevice as sd
 import pyttsx3
@@ -10,9 +11,10 @@ from vosk import Model
 from vosk import KaldiRecognizer
 
 from piaudiobook.logging_config import setup_logging
+from piaudiobook.common import COMMAND_MAX_WAIT
 from piaudiobook.common import DEFAULT_MODEL
-from piaudiobook.common import VALID_COMMANDS
 from piaudiobook.common import MAX_COMPOUND_ACTION_LENGTH
+from piaudiobook.common import VALID_COMMANDS
 from piaudiobook.utils import fuzzy_search
 from piaudiobook.utils import normalise_string
 
@@ -27,6 +29,7 @@ def listen_command() -> str:
     Returns:
         The recognised command as a string.
     """
+    listen_start = datetime.now()
     with sd.RawInputStream(samplerate=16000, blocksize=8000, dtype='int16', channels=1) as stream:
         while True:
             data, _ = stream.read(4000)
@@ -35,6 +38,10 @@ def listen_command() -> str:
                 result = json.loads(rec.Result())
                 logging.debug(f"Recognised command: {result.get('text', '')}")
                 return result.get("text", "")
+            listening_duration = (datetime.now() - listen_start).total_seconds()
+            if listening_duration > COMMAND_MAX_WAIT:
+                logging.debug("Command listening timed out.")
+                return ""
 
 def parse_command(command: str) -> dict[str, str]:
     """Parse a command string into action and parameters."""
