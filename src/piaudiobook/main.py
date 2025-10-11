@@ -60,6 +60,7 @@ class AudiobookApp:
         if command['action'] == "stop":
             self.update_book_metadata()
             self.player.stop()
+            self.current_book = None
             speak("Playback stopped.")
         elif command['action'] == "pause":
             self.update_book_metadata()
@@ -212,7 +213,11 @@ class AudiobookApp:
     def run(self) -> None:
         """Main application loop."""
         while True:
-            # TODO: Add periodic metadata saving thread
+            # TODO: Add periodic metadata saving thread as below:
+            # Metadata thread/stop event/active flag
+            # start/pause/stop and worker methods for metadata thread
+            # Integrate - play/resume/seek starts it, stop/pause/quit stops it
+            # Pause when listening for command, start again when resuming playback
             command = self.await_command()
             if not command:
                 logging.info("No command recognised.")

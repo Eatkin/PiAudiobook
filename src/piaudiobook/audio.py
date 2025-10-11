@@ -7,8 +7,6 @@ import time
 
 from mpv import MPV
 
-import piaudiobook.logging_config
-
 class AudioPlayer:
     """Class to handle audio playback using mpv."""
     def __init__(self) -> None:
