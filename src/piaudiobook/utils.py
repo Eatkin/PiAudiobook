@@ -61,25 +61,28 @@ def parse_time(time_str: str) -> int:
     Args:
         time_str: The time string (e.g. "1 hour 30 minutes", "half an hour").
     Returns:
-        The time in seconds.
+        Tuple containing the time in seconds and the extracted time string.
     """
     time_str = time_str.lower()
     seconds = 0
+    extracted_str = ""
 
     # hours
-    h_match = re.search(r"([\w\s]+|\d+)\s*hour", time_str)
+    h_match = re.search(r"([\w\s]+|\d+)\s*hours?", time_str)
     if h_match:
         val = h_match.group(1).strip()
         seconds += (words_to_number(val) if val.isalpha() else int(val)) * 3600
+        extracted_str += h_match.group(0) + " "
 
     # minutes
-    m_match = re.search(r"([\w\s]+|\d+)\s*minute", time_str)
+    m_match = re.search(r"([\w\s]+|\d+)\s*minutes?", time_str)
     if m_match:
         val = m_match.group(1).strip()
         seconds += (words_to_number(val) if val.isalpha() else int(val)) * 60
+        extracted_str += m_match.group(0)
 
     # handle 'half an hour'
     if "half an hour" in time_str:
         seconds += 1800
 
-    return int(seconds)
+    return int(seconds), extracted_str.strip()

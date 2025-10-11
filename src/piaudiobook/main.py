@@ -52,6 +52,11 @@ class AudiobookApp:
         Args:
             command: The parsed command dictionary.
         """
+        requires_book_actions = ["resume", "stop", "restart", "forward", "backward", "set sleep timer"]
+        if command['action'] in requires_book_actions and not self.current_book:
+            speak("No book is currently loaded. Please play a book first.")
+            return
+
         if command['action'] == "stop":
             self.update_book_metadata()
             self.player.stop()
@@ -78,6 +83,10 @@ class AudiobookApp:
                 self.player.resume()
         elif command['action'] in ["forward", "backward"]:
             self.seek(command)
+        elif command['action'] == "set sleep timer":
+            params = command.get('params', '')
+            if params:
+                self.set_sleep_timer(params)
         else:
             logging.debug(f"Unknown action: {command['action']}")
             speak("Unknown command.")
@@ -155,13 +164,17 @@ class AudiobookApp:
         return False
 
     def seek(self, command: dict[str, str]) -> None:
+        """Seek forward or backward in the current book.
+        Args:
+            command: The parsed command dictionary with action and params.
+        """
         params = command.get('params', '')
         if params:
-            seconds = parse_time(params)
+            seconds, extracted_time = parse_time(params)
             if seconds is not None:
                 if command['action'] == "backward":
                     seconds = -seconds
-                speak(f"Seeking {'forward' if seconds > 0 else 'backward'} {abs(seconds)} seconds.")
+                speak(f"Seeking {'forward' if seconds > 0 else 'backward'} {extracted_time}.")
                 self.player.resume()
                 self.player.player.wait_until_playing()
                 self.player.seek(seconds)
@@ -170,9 +183,36 @@ class AudiobookApp:
                 speak("Could not understand the seek duration.")
                 self.player.resume()
 
+    def set_sleep_timer(self, params: str) -> None:
+        """Set a sleep timer to stop playback after a certain duration.
+        Args:
+            params: The time duration as a string (e.g., "15 minutes").
+        """
+        if params:
+            seconds, extracted_time = parse_time(params)
+            if seconds is not None and seconds > 0:
+                speak(f"Setting a sleep timer for {extracted_time}.")
+                logging.info(f"Setting sleep timer for {seconds} seconds.")
+                self.player.set_sleep_timer(seconds)
+                self.player.resume()
+            else:
+                logging.debug(f"Could not parse time from params: {params}")
+                speak("Could not understand the timer duration.")
+        else:
+            speak("Please specify a duration for the sleep timer.")
+
+    def send_quit_signal(self) -> None:
+        """Send a quit signal to the application."""
+        self.update_book_metadata()
+        self.player.stop()
+        speak("Goodbye.")
+        logging.info("Application exiting.")
+        self.quit = True
+
     def run(self) -> None:
         """Main application loop."""
         while True:
+            # TODO: Add periodic metadata saving thread
             command = self.await_command()
             if not command:
                 logging.info("No command recognised.")
@@ -184,13 +224,6 @@ class AudiobookApp:
             if self.quit:
                 break
 
-    def send_quit_signal(self) -> None:
-        """Send a quit signal to the application."""
-        self.update_book_metadata()
-        self.player.stop()
-        speak("Goodbye.")
-        logging.info("Application exiting.")
-        self.quit = True
 
 def main() -> None:
     """Core application loop."""
