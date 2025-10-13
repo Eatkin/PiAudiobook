@@ -14,6 +14,8 @@ JARVIS_MODEL = PROJECT_ROOT / "models" / "hey_jarvis_v0.1.onnx"
 
 COMMAND_MAX_WAIT = 10  # seconds to wait for a command after wake word before timing out
 
+METADATA_SAVE_INTERVAL = 20 # seconds between periodic metadata saves during playback
+
 _command_resolver = {
     "play": ["play", "start", "read"],
     "pause": ["pause"],

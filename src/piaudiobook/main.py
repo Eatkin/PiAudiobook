@@ -1,9 +1,12 @@
 """Main entrypoint for PiAudiobook application."""
 import logging
+import threading
+import time
 from datetime import datetime
 from pathlib import Path
 
 from piaudiobook.audio import AudioPlayer
+from piaudiobook.common import METADATA_SAVE_INTERVAL
 from piaudiobook.common import WORKDIR
 from piaudiobook.database import DatabaseHandler
 from piaudiobook.library import Library
@@ -17,7 +20,10 @@ from piaudiobook.utils import parse_time
 
 
 class AudiobookApp:
-    """Main application class for PiAudiobook."""
+    """Main application class for PiAudiobook.
+    Contains the main loop and coordinates components.
+    Includes metadata write thread for periodic saving.
+    """
     def __init__(self) -> None:
         """Initialises the application components."""
         setup_logging()
@@ -27,6 +33,10 @@ class AudiobookApp:
         self.current_book = None
         self.quit = False
         logging.info("Audiobook application initialised.")
+        # Metadata thread/stop event/active flag
+        self._metadata_thread = None
+        self._metadata_stop_event = threading.Event()
+        self._metadata_active = False
 
     def update_book_metadata(self) -> None:
         """Update the metadata for the current book."""
@@ -41,6 +51,7 @@ class AudiobookApp:
         """Wait for a voice command after wake word."""
         logging.info("Awaiting wake word...")
         await_wake_word()
+        self._pause_metadata_daemon()
         self.player.pause()
         logging.info("Listening for command...")
         query = listen_command()
@@ -93,6 +104,12 @@ class AudiobookApp:
             speak("Unknown command.")
             self.player.resume()
 
+        # Integrate - play/resume/seek starts it, stop/pause/quit stops it
+        if command['action'] in ["play", "resume", "forward", "backward"]:
+            self._start_metadata_daemon()
+        elif command['action'] in ["stop", "pause", "quit"]:
+            self._stop_metadata_daemon()
+
     def play_book(self, params: str) -> None:
         """Play a book based on the search parameters.
         Args:
@@ -106,36 +123,39 @@ class AudiobookApp:
             return
 
         book = self.library.search(params)
-        if book:
-            logging.info(f"Playing {book.title} by {book.author}")
-            speak(f"Playing {book.title} by {book.author}")
-            # Retrieve book metadata from database
-            metadata = self.db.get_book_by_id(book.id)
-            logging.debug(f"Book metadata: {metadata}")
-            # Mark this book as last played
-            self.db.mark_as_last_played(book.id)
-            # Start playback - set position if not zero
-            self.player.play(WORKDIR / Path(book.filepath))
-            logging.debug("Waiting for playback to start...")
-            # Block until playback starts
-            self.player.player.wait_until_playing()
-            logging.debug("Playback started.")
-            last_position = metadata.get('position', 0) if metadata else 0
-            if last_position and last_position > 0:
-                # Check how close to the end of the book we are
-                duration = self.player.player.duration
-                if duration and last_position >= duration - 30:
-                    logging.info("Last position near end of book, restarting from beginning.")
-                    last_position = 0  # Restart if within last 30 seconds
-                    self.player.set_position(0)
-                else:
-                    logging.info(f"Resuming from position {last_position}")
-                    self.player.set_position(metadata.get('position', 0))
-                self.update_book_metadata()
-            self.current_book = book
-        else:
+        if not book:
             logging.info("Book not found")
-            self.player.resume()
+            speak("Could not find the specified book.")
+            if self.current_book:
+                self.player.resume()
+            return
+
+        logging.info(f"Playing {book.title} by {book.author}")
+        speak(f"Playing {book.title} by {book.author}")
+        # Retrieve book metadata from database
+        metadata = self.db.get_book_by_id(book.id)
+        logging.debug(f"Book metadata: {metadata}")
+        # Mark this book as last played
+        self.db.mark_as_last_played(book.id)
+        # Start playback - set position if not zero
+        self.player.play(WORKDIR / Path(book.filepath))
+        logging.debug("Waiting for playback to start...")
+        # Block until playback starts
+        self.player.player.wait_until_playing()
+        logging.debug("Playback started.")
+        last_position = metadata.get('position', 0) if metadata else 0
+        if last_position and last_position > 0:
+            # Check how close to the end of the book we are
+            duration = self.player.player.duration
+            if duration and last_position >= duration - 30:
+                logging.info("Last position near end of book, restarting from beginning.")
+                last_position = 0  # Restart if within last 30 seconds
+                self.player.set_position(0)
+            else:
+                logging.info(f"Resuming from position {last_position}")
+                self.player.set_position(metadata.get('position', 0))
+            self.update_book_metadata()
+        self.current_book = book
 
     def restart_book(self, params: str) -> bool:
         """Restart the current book or a specified book.
@@ -216,7 +236,6 @@ class AudiobookApp:
             # TODO: Add periodic metadata saving thread as below:
             # Metadata thread/stop event/active flag
             # start/pause/stop and worker methods for metadata thread
-            # Integrate - play/resume/seek starts it, stop/pause/quit stops it
             # Pause when listening for command, start again when resuming playback
             command = self.await_command()
             if not command:
@@ -228,6 +247,40 @@ class AudiobookApp:
 
             if self.quit:
                 break
+
+    def _start_metadata_daemon(self):
+        """Start or resume periodic metadata saving."""
+        if self._metadata_thread and self._metadata_thread.is_alive():
+            self._metadata_active = True
+            return
+        # Start new thread if not running
+        self._metadata_stop_event.clear()
+        self._metadata_active = True
+        self._metadata_thread = threading.Thread(
+            target=self._metadata_worker,
+            daemon=True,
+            name="MetadataSaver",
+        )
+        self._metadata_thread.start()
+
+    def _metadata_worker(self):
+        """Thread that periodically writes playback metadata."""
+        while not self._metadata_stop_event.is_set():
+            if self._metadata_active and self.player.player and not self.player.player.pause:
+                self.update_book_metadata()
+            time.sleep(METADATA_SAVE_INTERVAL)
+
+    def _pause_metadata_daemon(self):
+        """Temporarily pause metadata saving (e.g., while listening for commands)."""
+        self._metadata_active = False
+
+    def _stop_metadata_daemon(self):
+        """Completely stop metadata thread."""
+        self._metadata_active = False
+        self._metadata_stop_event.set()
+        if self._metadata_thread and self._metadata_thread.is_alive():
+            self._metadata_thread.join()
+        self._metadata_thread = None
 
 
 def main() -> None:

@@ -11,7 +11,9 @@ Core functionality includes:
 * Wake word activation (e.g. "Hey Jarvis")
 * Speech-to-text parsing and fuzzy matching of commands
 * Local playback control (play, pause, resume, seek, restart)
-* Event-based metadata updates to preserve listening position
+* Metadata management with position tracking across sessions
+* Support for M4B audiobook format
+* Modular design with separate components for audio, speech recognition, command handling, and metadata
 * Configurable models and paths in `common.py`
 
 ## Installation
@@ -49,7 +51,7 @@ Core functionality includes:
    ```
 
 6. Prepare your audiobook library:
-  - Place your audiobooks in the directory specified by `WORKDIR` in `common.py`. Supported formats include M4B.
+  - Place your audiobooks in the directory specified by `WORKDIR` in `common.py`. Supported formats include M4B only (currently).
   - Run `build_library` to scan the directory and create/update `library.db`.
   - Alternatively, run `python -m piaudiobook.build_library` if not installed as a package.
 
@@ -89,6 +91,7 @@ Spoken input is mapped to canonical command actions through a fuzzy matching res
 * **Forward / go forward** — Seek forward by a specified time.
 * **Backward / go back** — Seek backward by a specified time.
 * **Cancel / never mind / forget it** — Cancel the current operation.
+* **Set a <n> minute/hour sleep timer** — Set a sleep timer to stop playback after the specified duration.
 * **Quit / exit / close** — Exit the program cleanly.
 
 Time-based commands such as "go forward ten minutes" or "rewind half an hour" are parsed by a dedicated time parser supporting both numeric and word-based expressions.
@@ -103,12 +106,10 @@ Each playback action updates metadata in `library.db`, maintaining position trac
 
 ## Future Work
 
-* Sleep timer integration that runs alongside blocking wake word detection.
-* Periodic metadata saves during playback.
-* User choice for when fuzzy matching resolves multiple strong candidates.
+* User choice for when fuzzy matching resolves multiple strong candidates for a book or command.
+* Volume control commands.
+* Playback speed adjustment commands.
 
 ## Status
 
-Active development. Not all commands or interactions are fully implemented yet.
-
-Some features do not work as intended.
+Active development.
