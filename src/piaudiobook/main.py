@@ -229,14 +229,11 @@ class AudiobookApp:
         speak("Goodbye.")
         logging.info("Application exiting.")
         self.quit = True
+        self._stop_metadata_daemon()
 
     def run(self) -> None:
         """Main application loop."""
         while True:
-            # TODO: Add periodic metadata saving thread as below:
-            # Metadata thread/stop event/active flag
-            # start/pause/stop and worker methods for metadata thread
-            # Pause when listening for command, start again when resuming playback
             command = self.await_command()
             if not command:
                 logging.info("No command recognised.")
@@ -251,9 +248,11 @@ class AudiobookApp:
     def _start_metadata_daemon(self):
         """Start or resume periodic metadata saving."""
         if self._metadata_thread and self._metadata_thread.is_alive():
+            logging.debug("Resuming metadata daemon.")
             self._metadata_active = True
             return
         # Start new thread if not running
+        logging.debug("Starting metadata daemon.")
         self._metadata_stop_event.clear()
         self._metadata_active = True
         self._metadata_thread = threading.Thread(
@@ -266,6 +265,8 @@ class AudiobookApp:
     def _metadata_worker(self):
         """Thread that periodically writes playback metadata."""
         while not self._metadata_stop_event.is_set():
+            if not self.current_book:
+                return
             if self._metadata_active and self.player.player and not self.player.player.pause:
                 self.update_book_metadata()
             time.sleep(METADATA_SAVE_INTERVAL)
@@ -273,9 +274,11 @@ class AudiobookApp:
     def _pause_metadata_daemon(self):
         """Temporarily pause metadata saving (e.g., while listening for commands)."""
         self._metadata_active = False
+        logging.debug("Pausing metadata daemon.")
 
     def _stop_metadata_daemon(self):
         """Completely stop metadata thread."""
+        logging.debug("Stopping metadata daemon.")
         self._metadata_active = False
         self._metadata_stop_event.set()
         if self._metadata_thread and self._metadata_thread.is_alive():
