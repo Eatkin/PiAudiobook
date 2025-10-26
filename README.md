@@ -21,7 +21,7 @@ Core functionality includes:
 1. Clone repository and create a virtual environment:
 
    ```bash
-   git clone git@github.com:Eatkin/PiAudiobook.git
+   git clone https://github.com/Eatkin/PiAudiobook.git
    cd PiAudiobook
    python -m venv venv
    source venv/bin/activate
